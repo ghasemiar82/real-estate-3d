@@ -1,7 +1,7 @@
 import { MOCK_TOUR } from '@/data/mockTour';
 import { VirtualTour } from '@/types/tour';
 
-const STORAGE_KEY = 'nama360_virtual_tour_v1';
+const STORAGE_KEY = 'nama360_virtual_tour_v2';
 
 export function cloneDefaultTour(): VirtualTour {
   return JSON.parse(JSON.stringify(MOCK_TOUR)) as VirtualTour;
