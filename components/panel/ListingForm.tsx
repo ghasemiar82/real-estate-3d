@@ -11,15 +11,28 @@ import { saveListing } from '@/lib/saveListing';
 
 const steps = ['مشخصات ملک', 'تصاویر ملک', 'بررسی و انتشار'];
 
-export default function ListingForm({ initial }: { initial: VirtualTour }) {
+export default function ListingForm({ initial, publishing }: { initial: VirtualTour; publishing: boolean }) {
   const [tour, setTour] = useState(initial);
-  const [step, setStep] = useState(0);
+  const [target, setTarget] = useState(() => publishing ? publishIssue(initial) : undefined);
+  const [step, setStep] = useState(target?.step ?? 0);
+  const form = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const files = useRef(new Map<string, File>());
   const [urls] = useState(() => new Set<string>());
   const router = useRouter();
-    const dirty = tour !== initial;
+  const dirty = tour !== initial;
+  const issue = publishIssue(tour);
+  const invalid = target && issue?.field === target.field ? target.field : undefined;
+
+  useEffect(() => {
+    if (!target) return;
+    const input = form.current?.elements.namedItem(target.field);
+    if (input instanceof HTMLInputElement) {
+      input.focus({ preventScroll: true });
+      input.scrollIntoView({ block: 'center' });
+    }
+  }, [target]);
 
   useEffect(() => () => urls.forEach(url => URL.revokeObjectURL(url)), [urls]);
 
@@ -32,8 +45,16 @@ export default function ListingForm({ initial }: { initial: VirtualTour }) {
 
   function changeStep(index: number) {
     setStep(index);
+    setTarget(undefined);
     setError('');
     window.scrollTo(0, 0);
+  }
+
+  function focusIssue() {
+    if (!issue) return;
+    setStep(issue.step);
+    setTarget(issue);
+    setError('');
   }
 
   function addImages(images: File[]) {
@@ -70,10 +91,9 @@ export default function ListingForm({ initial }: { initial: VirtualTour }) {
 
   async function save(status: VirtualTour['status']) {
     if (busy) return;
-    if (!tour.title.trim()) return setError('برای ذخیره، عنوان ملک را وارد کنید.');
-    if (status === 'published' && publishIssue(tour)) return setError(publishIssue(tour));
-    setBusy(true);
+    if (issue && (status === 'published' || issue.field === 'title')) return focusIssue();
     setError('');
+    setBusy(true);
     try {
       await saveListing({ ...tour, status }, files.current);
       router.replace('/panel');
@@ -84,10 +104,20 @@ export default function ListingForm({ initial }: { initial: VirtualTour }) {
     }
   }
 
+  function inputProps(name: string) {
+    return { name, 'aria-invalid': invalid === name, 'aria-describedby': invalid === name ? 'publish-issue' : undefined };
+  }
+
+  function fieldError(name: string) {
+    if (invalid !== name) return null;
+    return <small id="publish-issue" role="alert">{issue?.message}</small>;
+  }
+
   function field(key: 'title' | 'neighborhood' | 'area' | 'rooms' | 'floor' | 'price' | 'agentPhone' | 'agentName', label: string, hint: string) {
     const value = tour[key];
     const numeric = typeof value === 'number';
-    return <label>{label}<input maxLength={100} inputMode={numeric ? 'numeric' : key === 'agentPhone' ? 'tel' : 'text'}
+    return <label>{label}<input {...inputProps(key)}
+      maxLength={100} inputMode={numeric ? 'numeric' : key === 'agentPhone' ? 'tel' : 'text'}
       placeholder={hint} value={numeric ? (value ? numberFa(value) : '') : value}
       onChange={event => {
         let next = event.target.value;
@@ -95,7 +125,7 @@ export default function ListingForm({ initial }: { initial: VirtualTour }) {
         if (numeric && (!/^\d*$/.test(next) || !Number.isSafeInteger(Number(next)))) return;
         if ((key === 'rooms' && Number(next) > 99) || (key === 'area' && Number(next) > 100000)) return;
         setTour({ ...tour, [key]: numeric ? Number(next) : next });
-      }}/></label>;
+      }}/>{fieldError(key)}</label>;
   }
 
   return <main className="wrap section narrow">
@@ -106,7 +136,7 @@ export default function ListingForm({ initial }: { initial: VirtualTour }) {
     <nav className="steps">{steps.map((label, i) => <button key={label} disabled={busy} aria-current={step === i ? 'step' : undefined} onClick={() => changeStep(i)}>
       {numberFa(i + 1)}. {label}
     </button>)}</nav>
-    <form onSubmit={e => { e.preventDefault(); if (step < 2) changeStep(step + 1); else save('published'); }}>
+    <form ref={form} onSubmit={e => { e.preventDefault(); if (step < 2) changeStep(step + 1); else save('published'); }}>
       <fieldset className="sheet" disabled={busy}>
         {step === 0 && <>
           <h2>مشخصات ملک</h2>
@@ -133,13 +163,17 @@ export default function ListingForm({ initial }: { initial: VirtualTour }) {
           <p>عکس معمولی یا پانورامای ۳۶۰ درجه انتخاب کنید. اولین تصویر روی آگهی نمایش داده می‌شود. عکس‌های ۲ به ۱ با عرض حداقل ۸۰۰ پیکسل به صورت تور باز می‌شوند.</p>
           <label className="upload"><ImagePlus/>انتخاب تصاویر از دستگاه
             <small>JPG، PNG یا WebP · حداکثر ۱۲ فضا و ۴۰ مگابایت در هر ذخیره</small>
-            <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={e => {
+            <input {...inputProps('images')} type="file" multiple
+              accept="image/jpeg,image/png,image/webp" onChange={e => {
               addImages(Array.from(e.target.files ?? [])); e.target.value = '';
             }}/>
           </label>
+          {fieldError('images')}
           {tour.scenes.map((s, i) => <div key={s.id} className="row upload-row">
             <div className="thumb"><Image alt="" unoptimized fill className="object-cover" src={s.panoramaUrl.startsWith('blob:') ? s.panoramaUrl : `${s.panoramaUrl}?preview`}/></div>
-            <label>نام فضا {numberFa(i + 1)}<input value={s.title} maxLength={100} onChange={e => setTour({ ...tour, scenes: tour.scenes.map(item => item === s ? { ...s, title: e.target.value } : item) })}/></label>
+            <label>نام فضا {numberFa(i + 1)}<input {...inputProps(`scene-${s.id}`)}
+              value={s.title} maxLength={100} onChange={e => setTour({ ...tour, scenes: tour.scenes.map(item => item === s ? { ...s, title: e.target.value } : item) })}/>
+              {fieldError(`scene-${s.id}`)}</label>
             {i > 0 && <button type="button" className="text-action" onClick={() => setTour({ ...tour, scenes: [s, ...tour.scenes.filter(item => item !== s)] })}>تصویر اول</button>}
             <button type="button" className="icon danger" aria-label="حذف فضا" onClick={() => removeScene(s.id)}><Trash2/></button>
           </div>)}
@@ -153,7 +187,10 @@ export default function ListingForm({ initial }: { initial: VirtualTour }) {
           </div>)}</div>
           <p>پس از انتشار، نام و شماره تماس شما برای بازدیدکنندگان نمایش داده می‌شود.</p>
           <b>{tour.agentName} · {tour.agentPhone}</b>
-          {publishIssue(tour) && !error && <p role="alert">{publishIssue(tour)}</p>}
+          {issue && !error && <div className="row publish-issue">
+            <p role="alert">{issue.message}</p>
+            <button type="button" className="text-action" onClick={focusIssue}>تکمیل {steps[issue.step]}<ArrowLeft/></button>
+          </div>}
         </>}
         {error && <p role="alert">{error}</p>}
         {busy && <p role="status">در حال ذخیره…</p>}

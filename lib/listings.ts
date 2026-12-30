@@ -34,8 +34,17 @@ export function emptyListing(): VirtualTour {
 }
 
 export function publishIssue(tour: VirtualTour) {
-  if (!tour.title.trim() || !tour.neighborhood.trim() || !tour.area) return 'عنوان، محله و متراژ را تکمیل کنید.';
-  if (!tour.agentName.trim() || !/^09\d{9}$/.test(tour.agentPhone)) return 'نام و شماره موبایل معتبر وارد کنید.';
-  if (!tour.scenes.length || tour.scenes.some(scene => !scene.title.trim())) return 'حداقل یک تصویر با نام فضا لازم است.';
-  return '';
+  if (!tour.title.trim()) return { step: 0, field: 'title', message: 'عنوان آگهی را وارد کنید.' };
+  if (!tour.neighborhood.trim()) return { step: 0, field: 'neighborhood', message: 'شهر و محلهٔ ملک را وارد کنید.' };
+  if (!tour.area) return { step: 0, field: 'area', message: 'مساحت ملک را به متر مربع وارد کنید.' };
+  if (!tour.agentName.trim()) return { step: 0, field: 'agentName', message: 'نام آگهی‌دهنده را وارد کنید.' };
+  if (!/^09\d{9}$/.test(tour.agentPhone)) {
+    return { step: 0, field: 'agentPhone', message: 'شماره موبایل باید ۱۱ رقم باشد و با ۰۹ شروع شود.' };
+  }
+  if (!tour.scenes.length) return { step: 1, field: 'images', message: 'برای انتشار حداقل یک تصویر انتخاب کنید.' };
+  const missingTitle = tour.scenes.findIndex(scene => !scene.title.trim());
+  if (missingTitle !== -1) return {
+    step: 1, field: `scene-${tour.scenes[missingTitle].id}`,
+    message: `برای تصویر ${numberFa(missingTitle + 1)} نام فضا را وارد کنید.`,
+  };
 }

@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   if ((data.id && !previous) || data.revision !== (previous?.revision ?? 0)) return conflict();
   const tour = { ...data, id: data.id || randomUUID(), revision: data.revision + 1, priceText: priceLabel(data.price) };
   const issue = publishIssue(tour);
-  if (issue && tour.status === 'published') return fail(issue);
+  if (issue && tour.status === 'published') return fail(issue.message);
   if (!tour.title) return fail('عنوان آگهی را وارد کنید.');
   const ids = new Set(tour.scenes.map(s => s.id));
   if (ids.size !== tour.scenes.length) return fail('فضای تکراری');
