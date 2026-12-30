@@ -11,6 +11,7 @@ export interface TourHotspot {
 }
 
 export interface TourScene {
+  photo?: boolean;
   id: string;
   title: string;
   subtitle?: string;
@@ -22,6 +23,9 @@ export interface TourScene {
 
 export interface VirtualTour {
   id: string;
+  status: 'draft' | 'published';
+  revision: number;
+  price: number;
   title: string;
   subtitle: string;
   neighborhood: string;

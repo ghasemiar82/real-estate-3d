@@ -2,6 +2,9 @@ import { VirtualTour } from '@/types/tour';
 
 export const MOCK_TOUR: VirtualTour = {
   id: 'demo',
+  status: 'published',
+  revision: 0,
+  price: 19800000000,
   title: 'سوئیت ساحلی با ویو ابدی دریا',
   subtitle: 'پذیرایی، آشپزخانه، خواب مستر و حمام مدرن با کیفیت ۴K',
   neighborhood: 'ساحلی نور · منطقه ویلایی',

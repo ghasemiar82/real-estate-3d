@@ -1,32 +1,27 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
+import Image from 'next/image';
+import { useState } from 'react';
+import SceneSwitcherBar from './SceneSwitcherBar';
+import AgentFloatingCard from './AgentFloatingCard';
 import type { VirtualTour } from '@/types/tour';
-import TourCanvas from './TourCanvas';
 
-const emptySubscribe = () => () => {};
+const Canvas = dynamic(() => import('./TourCanvas'), {
+  ssr: false, loading: () => <p className="loading">در حال آماده‌سازی بازدید…</p>,
+});
 
-interface TourViewerWrapperProps {
-  initialTour: VirtualTour;
+export default function TourViewerWrapper({ initialTour, start }: { initialTour: VirtualTour; start: string }) {
+  return <Visit key={`${initialTour.id}-${start}`} initialTour={initialTour} start={start}/>;
 }
 
-export default function TourViewerWrapper({ initialTour }: TourViewerWrapperProps) {
-  const isClient = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  );
-
-  if (!isClient) {
-    return (
-      <div className="flex h-screen w-screen flex-col items-center justify-center bg-surface-950 text-slate-100">
-        <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/15 border-t-sky-400" />
-        <p className="mt-4 text-[13.5px] font-medium text-slate-300">
-          در حال بارگذاری پلیر تور ۳۶۰ درجه...
-        </p>
-      </div>
-    );
-  }
-
-  return <TourCanvas initialTour={initialTour} />;
+function Visit({ initialTour, start }: { initialTour: VirtualTour; start: string }) {
+  const [current, setCurrent] = useState(start);
+  const scene = initialTour.scenes.find(s => s.id === current) ?? initialTour.scenes[0];
+  if (scene.photo) return <main className="player">
+    <Image key={scene.id} unoptimized src={scene.panoramaUrl} alt={scene.title} fill className="object-contain"/>
+    <AgentFloatingCard tour={initialTour}/>
+    <SceneSwitcherBar scenes={initialTour.scenes} activeSceneId={scene.id} onSelectScene={setCurrent}/>
+  </main>;
+  return <Canvas key={`${initialTour.id}-${scene.id}`} initialTour={initialTour} start={scene.id} onPhoto={setCurrent}/>;
 }

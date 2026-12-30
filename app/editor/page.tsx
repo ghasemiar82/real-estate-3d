@@ -1,15 +1,18 @@
-import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { notFound } from 'next/navigation';
+import { getListing, ownerId } from '@/lib/database';
 import TourEditorWrapper from '@/components/editor/TourEditorWrapper';
 
-export const metadata: Metadata = {
-  title: 'استودیو ویرایش تور ۳۶۰°',
-  description: 'افزودن، ویرایش و مدیریت هات‌اسپات‌های تور مجازی با ذخیره‌سازی محلی.',
-};
+export const metadata = { title: 'ویرایش تور مجازی' };
 
-export default function EditorPage() {
-  return (
-    <main className="h-screen w-screen overflow-hidden bg-surface-950">
-      <TourEditorWrapper />
-    </main>
-  );
+async function Studio({ searchParams }: PageProps<'/editor'>) {
+  const { id = 'demo' } = await searchParams;
+  if (typeof id !== 'string') notFound();
+  const tour = id === 'demo' ? getListing(id) : getListing(id, await ownerId());
+  if (!tour?.scenes.some(s => !s.photo)) notFound();
+  return <TourEditorWrapper initialTour={tour}/>;
+}
+
+export default function EditorPage(props: PageProps<'/editor'>) {
+  return <Suspense fallback={<p className="loading">در حال دریافت فضاها…</p>}><Studio {...props}/></Suspense>;
 }

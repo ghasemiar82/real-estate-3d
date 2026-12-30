@@ -21,7 +21,7 @@ export function loadTourFromStorage(): VirtualTour {
     if (!parsed || !Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
       return cloneDefaultTour();
     }
-    return parsed;
+    return { ...cloneDefaultTour(), scenes: parsed.scenes };
   } catch {
     return cloneDefaultTour();
   }
