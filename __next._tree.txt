@@ -1,0 +1,5 @@
+:HL["/real-estate-3d/_next/static/chunks/30m7wrwfpdd52.css","style"]
+:HC["/",""]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":{"n":"path","t":"oc","k":"","s":[]},"h":96,"c":"$Q2"}]]
+0:{"b":"XDjkj5T_pXxaf0jGhA2Gp","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
